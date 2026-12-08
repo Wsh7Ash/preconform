@@ -1,0 +1,192 @@
+{
+  "description": "End-to-end cases against the loopback origin. Each case starts from a reset store: /artifact.bin exists with body '0123456789abcdef', ETag \"v1\" and Last-Modified Wed, 21 Oct 2015 07:28:00 GMT; /missing.bin does not exist.",
+  "cases": [
+    {
+      "id": "http-get-if-none-match-match",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-None-Match": "\"v1\""},
+      "expect": {"status": 304, "headers_present": ["ETag"], "empty_body": true},
+      "spec": "15.4.5"
+    },
+    {
+      "id": "http-get-if-none-match-no-match",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-None-Match": "\"v2\""},
+      "expect": {"status": 200, "headers_present": ["ETag"], "body": "0123456789abcdef"},
+      "spec": "13.1.2"
+    },
+    {
+      "id": "http-get-if-none-match-weak",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-None-Match": "W/\"v1\""},
+      "expect": {"status": 304, "headers_present": ["ETag"], "empty_body": true},
+      "spec": "13.1.2"
+    },
+    {
+      "id": "http-get-if-modified-since-equal",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-Modified-Since": "Wed, 21 Oct 2015 07:28:00 GMT"},
+      "expect": {"status": 304, "headers_present": ["ETag"], "empty_body": true},
+      "spec": "13.1.3"
+    },
+    {
+      "id": "http-get-if-modified-since-earlier",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-Modified-Since": "Tue, 20 Oct 2015 07:28:00 GMT"},
+      "expect": {"status": 200, "body": "0123456789abcdef"},
+      "spec": "13.1.3"
+    },
+    {
+      "id": "http-get-if-match-stale",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-Match": "\"v2\""},
+      "expect": {"status": 412},
+      "spec": "13.1.1"
+    },
+    {
+      "id": "http-get-missing-if-match-star",
+      "method": "GET",
+      "path": "/missing.bin",
+      "headers": {"If-Match": "*"},
+      "expect": {"status": 404},
+      "spec": "13.2.1"
+    },
+    {
+      "id": "http-get-if-none-match-beats-if-modified-since",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-None-Match": "\"v1\"", "If-Modified-Since": "Tue, 20 Oct 2015 07:28:00 GMT"},
+      "expect": {"status": 304, "headers_present": ["ETag"], "empty_body": true},
+      "spec": "13.1.3"
+    },
+    {
+      "id": "http-head-if-none-match-match",
+      "method": "HEAD",
+      "path": "/artifact.bin",
+      "headers": {"If-None-Match": "\"v1\""},
+      "expect": {"status": 304, "headers_present": ["ETag"], "empty_body": true},
+      "spec": "13.1.2"
+    },
+    {
+      "id": "http-get-if-match-with-ignored-if-unmodified-since",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-Match": "\"v1\"", "If-Unmodified-Since": "Tue, 20 Oct 2015 07:28:00 GMT"},
+      "expect": {"status": 200, "body": "0123456789abcdef"},
+      "spec": "13.1.4"
+    },
+    {
+      "id": "http-get-if-unmodified-since-stale",
+      "method": "GET",
+      "path": "/artifact.bin",
+      "headers": {"If-Unmodified-Since": "Tue, 20 Oct 2015 07:28:00 GMT"},
+      "expect": {"status": 412},
+      "spec": "13.1.4"
+    },
+    {
+      "id": "http-put-create-with-if-none-match-star",
+      "method": "PUT",
+      "path": "/missing.bin",
+      "headers": {"If-None-Match": "*"},
+      "body": "new content",
+      "expect": {"status": 201, "headers_present": ["ETag"]},
+      "then": {
+        "method": "GET",
+        "path": "/missing.bin",
+        "expect": {"status": 200, "body": "new content"}
+      },
+      "spec": "13.1.2"
+    },
+    {
+      "id": "http-put-if-none-match-star-on-existing",
+      "method": "PUT",
+      "path": "/artifact.bin",
+      "headers": {"If-None-Match": "*"},
+      "body": "overwrite attempt",
+      "expect": {"status": 412},
+      "then": {
+        "method": "GET",
+        "path": "/artifact.bin",
+        "expect": {"status": 200, "headers_present": ["ETag"], "body": "0123456789abcdef"}
+      },
+      "spec": "13.1.2"
+    },
+    {
+      "id": "http-put-if-match-stale-preserves-state",
+      "method": "PUT",
+      "path": "/artifact.bin",
+      "headers": {"If-Match": "\"v2\""},
+      "body": "lost update",
+      "expect": {"status": 412},
+      "then": {
+        "method": "GET",
+        "path": "/artifact.bin",
+        "expect": {"status": 200, "body": "0123456789abcdef"}
+      },
+      "spec": "13.1.1"
+    },
+    {
+      "id": "http-put-if-match-current",
+      "method": "PUT",
+      "path": "/artifact.bin",
+      "headers": {"If-Match": "\"v1\""},
+      "body": "replacement",
+      "expect": {"status": 204, "headers_present": ["ETag"]},
+      "then": {
+        "method": "GET",
+        "path": "/artifact.bin",
+        "expect": {"status": 200, "body": "replacement"}
+      },
+      "spec": "13.1.1"
+    },
+    {
+      "id": "http-put-if-match-with-ignored-if-unmodified-since",
+      "method": "PUT",
+      "path": "/artifact.bin",
+      "headers": {"If-Match": "\"v1\"", "If-Unmodified-Since": "Tue, 20 Oct 2015 07:28:00 GMT"},
+      "body": "replacement",
+      "expect": {"status": 204, "headers_present": ["ETag"]},
+      "then": {
+        "method": "GET",
+        "path": "/artifact.bin",
+        "expect": {"status": 200, "body": "replacement"}
+      },
+      "spec": "13.1.4"
+    },
+    {
+      "id": "http-post-if-none-match-match",
+      "method": "POST",
+      "path": "/artifact.bin",
+      "headers": {"If-None-Match": "\"v1\""},
+      "expect": {"status": 412},
+      "spec": "13.1.2"
+    },
+    {
+      "id": "http-options-ignores-preconditions",
+      "method": "OPTIONS",
+      "path": "/artifact.bin",
+      "headers": {"If-Match": "\"v2\""},
+      "expect": {"status": 204, "headers_present": ["Allow"]},
+      "spec": "13.2.1"
+    },
+    {
+      "id": "http-delete-if-match-stale",
+      "method": "DELETE",
+      "path": "/artifact.bin",
+      "headers": {"If-Match": "\"v2\""},
+      "expect": {"status": 412},
+      "then": {
+        "method": "GET",
+        "path": "/artifact.bin",
+        "expect": {"status": 200, "body": "0123456789abcdef"}
+      },
+      "spec": "13.1.1"
+    }
+  ]
+}
